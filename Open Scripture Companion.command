@@ -1,1 +1,0 @@
-Open Abide Journal.command
