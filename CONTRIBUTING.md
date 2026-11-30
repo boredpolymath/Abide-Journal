@@ -10,3 +10,13 @@ To contribute code, fork the repository, create a branch, and follow the local s
 - For persistence changes, use a disposable browser profile. Save a draft, resume it, and export and restore sample data before submitting.
 
 Open a pull request against `main` describing the user-visible change and the checks you ran. Please follow the [code of conduct](CODE_OF_CONDUCT.md).
+
+## Run the meditation journey test
+
+From the repository root, run:
+
+```sh
+node tests/meditation-journey.mjs
+```
+
+The test requires Node.js 20 or newer and a recent Chrome or Chromium. Set `CHROME_BIN` to the browser executable if it is installed in a custom location. The test serves the app on a temporary loopback port and uses disposable browser profiles. At 390px and 1440px, it checks guided draft recovery after an offline reload, reflection and commitment follow-up, and backup restore into an empty profile.
