@@ -5,7 +5,7 @@ Abide Journal is a private, offline-first Scripture meditation journal. Bring a 
 ## Your first meditation
 
 1. Open **Today → Begin meditation**. Enter a Scripture reference and, if you like, paste the passage text from your preferred translation.
-2. Select **Choose a guide → Morning reflection**, then **Show guided prompts**. You can browse or edit guides from the meditation and return to the passage you were reading.
+2. Select **Choose a guide → Morning reflection** to open its prompts. If the prompts are collapsed, use **Show guided prompts**. You can browse or edit guides from the meditation and return to the passage you were reading.
 3. Write your reflection and record a commitment. If you need to pause, choose **Finish later**. Use **Continue meditation** on Today to pick up your draft.
 4. Return to **Follow up** to record how your commitment went. Open **Weekly review** to revisit reflections and choose a passage to carry into the following week.
 
@@ -23,11 +23,11 @@ python3 -m http.server 8765 --bind 127.0.0.1
 
 Open [Abide Journal on localhost](http://127.0.0.1:8765/). On macOS, you can instead double-click **Open Abide Journal.command** in the project folder. The launcher starts the server and opens your browser.
 
-Allow the first load to finish so the app can cache its files. You can then revisit the same address offline or install the journal from a compatible browser. The loopback server is accessible on the computer running it. Use a narrow browser window to try the mobile layout locally.
+Open the journal once while the local server is running so the app can cache its files. You can then revisit the same address offline or install the journal from a compatible browser. The loopback server is accessible on the computer running it. Use a narrow browser window to try the mobile layout locally.
 
 ## Where your writing lives
 
-Passages, drafts, guides, commitments, and reflections stay in IndexedDB in the browser profile and site address you used. Clearing site data can erase them. **Settings** lets you export a JSON backup and restore it in another browser or on another device. The export contains your journal text in readable form, so store it somewhere private. [Backup format and import behavior](docs/backup-format.md)
+Passages, drafts, guides, commitments, and reflections stay in IndexedDB in the browser profile and site address you used. Clearing site data can erase them. **Settings** lets you export a JSON backup and restore it in another browser or on another device. The export contains your journal text in readable form, so keep regular backups somewhere private. For a restore, open **Settings → Import data**, choose your JSON file, and confirm the record counts. Abide Journal uses the Scripture reference and optional passage text you provide. [Backup format and import behavior](docs/backup-format.md)
 
 ## Project and community
 

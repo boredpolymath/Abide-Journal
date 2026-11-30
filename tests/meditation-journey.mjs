@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { access, mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { access, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
@@ -9,6 +9,20 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 const app = fileURLToPath(new URL("../", import.meta.url));
+const manifest = JSON.parse(await readFile(join(app, "manifest.webmanifest"), "utf8"));
+assert.equal(manifest.name, "Abide Journal");
+assert.equal(manifest.start_url, "./");
+assert.equal(manifest.display, "standalone");
+assert.ok(manifest.short_name && manifest.theme_color);
+for (const size of [192, 512]) {
+  const icon = manifest.icons.find(item => item.sizes === size + "x" + size && item.type === "image/png");
+  assert.ok(icon, "Missing " + size + "px manifest icon");
+  const png = await readFile(join(app, icon.src));
+  assert.equal(png.toString("ascii", 12, 16), "IHDR");
+  assert.equal(png.readUInt32BE(16), size);
+  assert.equal(png.readUInt32BE(20), size);
+}
+
 const candidates = [
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
   "/usr/bin/google-chrome",
@@ -36,13 +50,17 @@ const contentTypes = {
   ico: "image/x-icon",
   woff2: "font/woff2",
 };
+let workerRevision = 0;
 const server = createServer(async (request, response) => {
   try {
     const pathname = new URL(request.url, "http://localhost").pathname;
     const file = resolve(app, "." + (pathname === "/" ? "/index.html" : pathname));
     const type = contentTypes[file.split(".").at(-1)];
     if (!file.startsWith(resolve(app) + sep) || !type) throw new Error("Unknown asset");
-    const body = await readFile(file);
+    const body = pathname === "/sw.js"
+      ? (await readFile(file, "utf8")).replace(/const version = "([^"]+)";/,
+        'const version = "$1-test-' + workerRevision + '";')
+      : await readFile(file);
     response.writeHead(200, { "Content-Type": type });
     response.end(body);
   } catch {
@@ -144,6 +162,10 @@ async function withBrowser(directory, width, url, run) {
     element.value = text;
     element.dispatchEvent(new Event("input", { bubbles: true }));
   }, selector, value);
+  const press = async (key, code) => {
+    await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key, code: key, windowsVirtualKeyCode: code });
+    await send("Input.dispatchKeyEvent", { type: "keyUp", key, code: key, windowsVirtualKeyCode: code });
+  };
   const valueOf = selector => evaluate(target => document.querySelector(target)?.value, selector);
   const textOf = selector => evaluate(target => document.querySelector(target)?.textContent, selector);
 
@@ -156,10 +178,31 @@ async function withBrowser(directory, width, url, run) {
     await send("Emulation.setDeviceMetricsOverride", {
       width, height: 900, deviceScaleFactor: 1, mobile: width < 700,
     });
+    await send("Page.addScriptToEvaluateOnNewDocument", { source: `
+      new PerformanceObserver(list => {
+        window.journalLcp = list.getEntries().at(-1);
+      }).observe({ type: "largest-contentful-paint", buffered: true });
+    ` });
+    await send("Emulation.setCPUThrottlingRate", { rate: 4 });
+    await send("Network.emulateNetworkConditions", {
+      offline: false, latency: 150, downloadThroughput: 200000, uploadThroughput: 93750,
+    });
     await send("Page.navigate", { url });
     await heading("Today");
+    await waitFor("hero artwork and dashboard paint", () =>
+      document.querySelector(".hero img")?.naturalWidth && window.journalLcp?.startTime);
+    // Allow the decoded image and bundled font to reach the next paint before
+    // reading the final candidate. Chrome may report an image or a text block.
+    await delay(400);
+    const lcp = await evaluate(() => window.journalLcp.startTime);
+    console.log(width + "px startup LCP: " + Math.round(lcp) + " ms");
+    assert.ok(lcp <= 2500, "Dashboard LCP exceeded 2,500 ms");
+    await send("Emulation.setCPUThrottlingRate", { rate: 1 });
+    await send("Network.emulateNetworkConditions", {
+      offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1,
+    });
     assert.equal(await evaluate(() => innerWidth), width);
-    await run({ send, evaluate, waitFor, heading, click, fill, valueOf, textOf });
+    await run({ send, evaluate, waitFor, heading, click, fill, press, valueOf, textOf });
     assert.deepEqual(errors, []);
   } finally {
     browser.kill();
@@ -198,7 +241,16 @@ try {
     let backup;
     await withBrowser(join(scratch, "writing-" + width), width, url, async ui => {
       await ui.waitFor("offline cache control", () => Boolean(navigator.serviceWorker.controller));
-      await ui.click('a[href="#new"]');
+      await ui.press("Tab", 9);
+      assert.equal(await ui.evaluate(() => document.activeElement.className), "skip");
+      await ui.press("Enter", 13);
+      assert.equal(await ui.evaluate(() => document.activeElement.id), "main");
+      for (let step = 0; step < 8; step++) {
+        await ui.press("Tab", 9);
+        if (await ui.evaluate(() => document.activeElement.matches('a[href="#new"]'))) break;
+      }
+      assert.equal(await ui.evaluate(() => document.activeElement.matches('a[href="#new"]')), true);
+      await ui.press("Enter", 13);
       await ui.heading("Begin meditation");
       await ui.fill("#reference", reference);
       await ui.fill("#passage-text", passage);
@@ -254,6 +306,37 @@ try {
         const name = files.find(file => file.endsWith(".json"));
         return name && join(downloads, name);
       }, "downloaded journal backup");
+      await ui.send("Network.emulateNetworkConditions", {
+        offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1,
+      });
+      await ui.click(history);
+      await ui.heading("History");
+      await ui.click(".row-title");
+      await assertReflection(ui);
+      const unsaved = "Unsaved writing in the open editor.";
+      await ui.fill("#notes", unsaved);
+      const previousVersionLoad = await ui.evaluate(() => performance.timeOrigin);
+      workerRevision++;
+      await ui.evaluate(() => { void navigator.serviceWorker.getRegistration().then(registration => registration.update()); });
+      await ui.waitFor("version waiting", () => !document.querySelector("#update").hidden);
+      // Activate the waiting worker without going through this tab’s refresh button.
+      // This models what happens when another tab chooses to update.
+      await ui.evaluate(() => {
+        window.previousWorker = navigator.serviceWorker.controller;
+        void navigator.serviceWorker.getRegistration().then(registration => registration.waiting.postMessage("activate"));
+      });
+      await ui.waitFor("replacement controller", () => navigator.serviceWorker.controller !== window.previousWorker);
+      assert.equal(await ui.valueOf("#notes"), unsaved);
+      assert.equal(await ui.evaluate(() => performance.timeOrigin), previousVersionLoad);
+      await ui.evaluate(() => { window.confirm = () => false; });
+      await ui.click("#refresh");
+      assert.equal(await ui.valueOf("#notes"), unsaved);
+      assert.equal(await ui.evaluate(() => document.querySelector("#update").hidden), false);
+      await ui.evaluate(() => { window.confirm = () => true; });
+      await ui.click("#refresh");
+      await ui.waitFor("confirmed refresh", previous => performance.timeOrigin > previous, previousVersionLoad);
+      await assertReflection(ui);
+      assert.equal(await ui.valueOf("#notes"), "");
     });
 
     await withBrowser(join(scratch, "restore-" + width), width, url, async ui => {
@@ -262,12 +345,20 @@ try {
       assert.match(await ui.textOf("main"), /No reflections/);
       await ui.click(settings);
       await ui.heading("Settings");
-      const { root } = await ui.send("DOM.getDocument");
-      const { nodeId } = await ui.send("DOM.querySelector", { nodeId: root.nodeId, selector: "#backup-file" });
-      await ui.send("DOM.setFileInputFiles", { nodeId, files: [backup] });
+      const upload = async path => {
+        const { root } = await ui.send("DOM.getDocument");
+        const { nodeId } = await ui.send("DOM.querySelector", { nodeId: root.nodeId, selector: "#backup-file" });
+        await ui.send("DOM.setFileInputFiles", { nodeId, files: [path] });
+      };
+      await upload(backup);
       await ui.waitFor("import confirmation", () => document.querySelector("#confirm").open);
       await ui.click("#confirm-yes");
       await ui.waitFor("successful import", () => document.querySelector("#status").textContent.includes("imported"));
+      const malformed = join(scratch, "malformed.json");
+      await writeFile(malformed, "{");
+      await upload(malformed);
+      await ui.waitFor("malformed import rejection", () => Boolean(document.querySelector("#backup-error").textContent));
+      assert.equal(await ui.evaluate(() => document.querySelector("#confirm").open), false);
       await ui.click(history);
       await ui.heading("History");
       await ui.click(".row-title");
@@ -275,7 +366,7 @@ try {
       assert.equal(await ui.valueOf("#commitment-status"), "completed");
       assert.equal(await ui.textOf(".commitment-panel .prewrap"), followUp);
     });
-    console.log(width + "px: guided draft, offline resume, commitment follow-up, and fresh-profile restore passed.");
+    console.log(width + "px: guided draft, offline resume, follow-up, restore, and safe update passed.");
   }
 } finally {
   server.close();

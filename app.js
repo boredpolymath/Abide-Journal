@@ -1115,24 +1115,39 @@ connectivity();
 
 function serviceWorker() {
   if (!("serviceWorker" in navigator)) return;
-  let refreshing = false;
-  navigator.serviceWorker.addEventListener("controllerchange",() => {
-    if (refreshing && !dirty && !busy) location.reload();
-  });
-  navigator.serviceWorker.register("./sw.js").then(registration => {
+  const workers = navigator.serviceWorker;
+  let controller = workers.controller;
+  let needsReload = false;
+  let requestedActivation = false;
+  const reload = async () => {
+    if (!await canLeave()) return;
+    dirty = false;
+    location.reload();
+  };
+  workers.register("./sw.js").then(registration => {
     const showUpdate = () => {
-      $("#update").hidden = !(navigator.serviceWorker.controller && registration.waiting);
+      $("#update").hidden = !(needsReload || (workers.controller && registration.waiting));
     };
-    navigator.serviceWorker.addEventListener("controllerchange",showUpdate);
+    workers.addEventListener("controllerchange",() => {
+      needsReload ||= Boolean(controller && controller !== workers.controller);
+      controller = workers.controller;
+      showUpdate();
+      if (requestedActivation && needsReload) {
+        requestedActivation = false;
+        void reload();
+      }
+    });
     showUpdate();
     registration.addEventListener("updatefound",() => {
       registration.installing?.addEventListener("statechange",showUpdate);
     });
     $("#refresh").onclick = async () => {
-      if (!await canLeave() || !registration.waiting) return;
-      dirty = false;
-      refreshing = true;
-      registration.waiting.postMessage("activate");
+      if (needsReload) {
+        await reload();
+      } else if (!busy && registration.waiting) {
+        requestedActivation = true;
+        registration.waiting.postMessage("activate");
+      }
     };
   }).catch(() => { notify("Offline startup is unavailable in this browser."); });
 }
