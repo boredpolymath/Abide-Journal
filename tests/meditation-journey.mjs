@@ -206,6 +206,8 @@ async function withBrowser(directory, width, url, run) {
     });
     await send("Page.navigate", { url });
     await heading("Today");
+    const { appId } = await send("Page.getAppId");
+    assert.equal(appId, new URL("/Abide-Journal/", url).href);
     await waitFor("hero artwork and dashboard paint", () =>
       document.querySelector(".hero img")?.naturalWidth && window.journalLcp?.startTime);
     // Allow the decoded image and bundled font to reach the next paint before
