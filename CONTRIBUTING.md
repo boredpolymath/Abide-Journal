@@ -1,0 +1,12 @@
+# Contributing to Abide Journal
+
+Open a [GitHub issue](https://github.com/boredpolymath/Abide-Journal/issues/new/choose) to describe a bug or a change that would help you meditate, journal, or revisit a passage. Use invented journal entries in reports and screenshots.
+
+To contribute code, fork the repository, create a branch, and follow the local setup in the [README](README.md). The app runs directly from the repository root.
+
+- For journal behavior, start in `app.js`. For storage and backup compatibility, see `data.js`.
+- For layout and appearance, see `index.html` and `style.css`. Check the affected screen at phone and desktop widths in light and dark themes.
+- If you change cached app files, update the cache version in `sw.js` and add any new runtime assets to its file list. Reload the updated app and check it offline.
+- For persistence changes, use a disposable browser profile. Save a draft, resume it, and export and restore sample data before submitting.
+
+Open a pull request against `main` describing the user-visible change and the checks you ran. Please follow the [code of conduct](CODE_OF_CONDUCT.md).
