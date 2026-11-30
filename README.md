@@ -13,7 +13,9 @@ Your passage library grows as you write. Add topics, mark favorites, or keep a p
 
 ## Run it locally
 
-You need Python 3 and a browser with IndexedDB and service worker support. Clone the repository and run the following commands.
+You need Python 3 and a browser with IndexedDB and service worker support. Chrome and Safari are the release targets. See the [release checks](docs/release-checks.md) for verified browsers and devices.
+
+If you have the release ZIP, extract it and run the last command below from the extracted folder. To run from source, clone the repository first.
 
 ```sh
 git clone https://github.com/boredpolymath/Abide-Journal.git
