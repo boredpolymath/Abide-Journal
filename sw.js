@@ -1,4 +1,4 @@
-const version = "scripture-companion-v21";
+const version = "scripture-companion-v22";
 const files = [
   "./index.html", "./style.css", "./data.js", "./app.js", "./manifest.webmanifest",
   "./assets/dawn.jpg", "./assets/mobile-dawn.jpg", "./assets/google-sans-flex-400.woff2",

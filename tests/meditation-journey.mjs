@@ -162,9 +162,26 @@ async function withBrowser(directory, width, url, run) {
     element.value = text;
     element.dispatchEvent(new Event("input", { bubbles: true }));
   }, selector, value);
-  const press = async (key, code) => {
-    await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key, code: key, windowsVirtualKeyCode: code });
-    await send("Input.dispatchKeyEvent", { type: "keyUp", key, code: key, windowsVirtualKeyCode: code });
+  const press = async (key, code, modifiers = 0) => {
+    const keyCode = key === " " ? "Space" : key;
+    await send("Input.dispatchKeyEvent", { type: "rawKeyDown", key, code: keyCode, windowsVirtualKeyCode: code, modifiers });
+    await send("Input.dispatchKeyEvent", { type: "keyUp", key, code: keyCode, windowsVirtualKeyCode: code, modifiers });
+  };
+  const tabTo = async (selector, backwards = false) => {
+    for (let step = 0; step < 30; step++) {
+      if (await evaluate(target => document.activeElement.matches(target), selector)) {
+        assert.equal(await evaluate(() => {
+          const el = document.activeElement;
+          const rect = el.getBoundingClientRect();
+          const x = Math.max(0, rect.left) + (Math.min(innerWidth, rect.right) - Math.max(0, rect.left)) / 2;
+          const y = Math.max(0, rect.top) + (Math.min(innerHeight, rect.bottom) - Math.max(0, rect.top)) / 2;
+          return el.contains(document.elementFromPoint(x, y));
+        }), true, "Focused control is obscured: " + selector);
+        return;
+      }
+      await press("Tab", 9, backwards ? 8 : 0);
+    }
+    throw new Error("Could not reach by keyboard: " + selector);
   };
   const valueOf = selector => evaluate(target => document.querySelector(target)?.value, selector);
   const textOf = selector => evaluate(target => document.querySelector(target)?.textContent, selector);
@@ -202,7 +219,7 @@ async function withBrowser(directory, width, url, run) {
       offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1,
     });
     assert.equal(await evaluate(() => innerWidth), width);
-    await run({ send, evaluate, waitFor, heading, click, fill, press, valueOf, textOf });
+    await run({ send, evaluate, waitFor, heading, click, fill, press, tabTo, valueOf, textOf });
     assert.deepEqual(errors, []);
   } finally {
     browser.kill();
@@ -245,21 +262,36 @@ try {
       assert.equal(await ui.evaluate(() => document.activeElement.className), "skip");
       await ui.press("Enter", 13);
       assert.equal(await ui.evaluate(() => document.activeElement.id), "main");
-      for (let step = 0; step < 8; step++) {
-        await ui.press("Tab", 9);
-        if (await ui.evaluate(() => document.activeElement.matches('a[href="#new"]'))) break;
-      }
-      assert.equal(await ui.evaluate(() => document.activeElement.matches('a[href="#new"]')), true);
+      await ui.tabTo('a[href="#new"]');
       await ui.press("Enter", 13);
       await ui.heading("Begin meditation");
-      await ui.fill("#reference", reference);
+      await ui.tabTo("#reference");
+      const { nodes } = await ui.send("Accessibility.getFullAXTree");
+      assert.ok(nodes.some(node => !node.ignored && node.role.value === "alert"),
+        "An empty validation alert should already be in the accessibility tree");
+      assert.ok(nodes.some(node => !node.ignored && node.role.value === "status"),
+        "An empty status region should already be in the accessibility tree");
       await ui.fill("#passage-text", passage);
-      await ui.click(submit);
+      await ui.tabTo(submit);
+      await ui.press(" ", 32);
+      await ui.waitFor("validation returning focus to the reference", () => document.activeElement.id === "reference");
+      assert.equal(await ui.evaluate(() => document.activeElement.getAttribute("aria-invalid")), "true");
+      assert.equal(await ui.valueOf("#passage-text"), passage);
+      await ui.fill("#reference", reference);
+      await ui.tabTo(submit);
+      await ui.press(" ", 32);
       await ui.heading(reference);
       const guide = await ui.evaluate(() => [...document.querySelector("#meditation-guide").options]
         .find(option => option.textContent === "Morning reflection").value);
+      await ui.tabTo("#quiet");
+      await ui.press(" ", 32);
+      assert.equal(await ui.evaluate(() => document.activeElement.id), "quiet");
+      assert.equal(await ui.evaluate(() => document.activeElement.getAttribute("aria-pressed")), "true");
+      await ui.press(" ", 32);
+      await ui.tabTo("#meditation-guide");
       await ui.fill("#meditation-guide", guide);
       assert.equal(await ui.evaluate(() => document.querySelector(".guided-prompts").open), true);
+      await ui.tabTo(promptField);
       await ui.fill(promptField, answer);
       await ui.click('.editor-actions a[href="#today"]');
       await ui.heading("Today");
@@ -350,10 +382,53 @@ try {
         const { nodeId } = await ui.send("DOM.querySelector", { nodeId: root.nodeId, selector: "#backup-file" });
         await ui.send("DOM.setFileInputFiles", { nodeId, files: [path] });
       };
+      await ui.tabTo("#import");
       await upload(backup);
       await ui.waitFor("import confirmation", () => document.querySelector("#confirm").open);
-      await ui.click("#confirm-yes");
+      assert.equal(await ui.evaluate(() => document.activeElement.value), "cancel");
+      const { nodes } = await ui.send("Accessibility.getFullAXTree");
+      assert.ok(nodes.some(node => !node.ignored && node.role.value === "dialog" &&
+        node.name.value === "Import this backup?" && node.description?.value.includes("1 reflection")));
+      await ui.evaluate(() => {
+        document.querySelector("#confirm").addEventListener("close", () => { window.importCanceled = true; }, { once: true });
+      });
+      await ui.press("Escape", 27);
+      await ui.waitFor("keyboard dismissal and focus restoration", () =>
+        window.importCanceled && document.activeElement.id === "import");
+      await ui.tabTo(history);
+      await ui.press("Enter", 13);
+      await ui.heading("History");
+      assert.match(await ui.textOf("main"), /No reflections/);
+      await ui.tabTo(settings);
+      await ui.press("Enter", 13);
+      await ui.heading("Settings");
+      await ui.tabTo("#import");
+      await upload(backup);
+      await ui.waitFor("import confirmation", () => document.querySelector("#confirm").open);
+      await ui.tabTo("#confirm-yes");
+      await ui.press(" ", 32);
       await ui.waitFor("successful import", () => document.querySelector("#status").textContent.includes("imported"));
+      assert.equal(await ui.evaluate(() => document.activeElement.id), "import");
+      if (width === 390) {
+        await ui.send("Emulation.setDeviceMetricsOverride", {
+          width: 320, height: 450, deviceScaleFactor: 2, mobile: true,
+        });
+        for (const target of ["Settings", "History"]) {
+          if (target === "History") {
+            await ui.tabTo(history);
+            await ui.press("Enter", 13);
+            await ui.heading(target);
+          }
+          assert.equal(await ui.evaluate(() => {
+            const main = document.querySelector("main");
+            return innerWidth === 320 && document.documentElement.scrollWidth <= 320 &&
+              main.scrollWidth <= main.clientWidth;
+          }), true, target + " must reflow at 320 CSS pixels");
+        }
+        await ui.tabTo(settings);
+        await ui.press("Enter", 13);
+        await ui.heading("Settings");
+      }
       const malformed = join(scratch, "malformed.json");
       await writeFile(malformed, "{");
       await upload(malformed);
