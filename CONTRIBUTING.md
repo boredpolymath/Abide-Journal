@@ -20,3 +20,7 @@ node tests/meditation-journey.mjs
 ```
 
 The test requires Node.js 20 or newer and a recent Chrome or Chromium. Set `CHROME_BIN` to the browser executable if it is installed in a custom location. The test serves the app on a temporary loopback port and uses disposable browser profiles. At 390px and 1440px, it checks guided draft recovery after an offline reload, reflection and commitment follow-up, backup restore into an empty profile, malformed import rejection, and safe service worker updates. It checks keyboard navigation and focus recovery in the passage editor and backup dialog, mobile reflow, and cold-start dashboard paint in Chrome.
+
+## Run the cross-browser journey
+
+With Python Playwright and its WebKit browser already installed, run `python3 tests/cross-browser.py webkit`. Pass `firefox` for the corresponding Firefox test. The test uses a local server and disposable browser contexts. It cuts the origin connection after first load to verify offline behavior.
