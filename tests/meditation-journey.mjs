@@ -80,6 +80,7 @@ async function eventually(read, description) {
 async function withBrowser(directory, width, url, run) {
   const browser = spawn(chrome, [
     "--headless=new", "--remote-debugging-pipe", "--no-first-run",
+    ...(process.env.CI ? ["--no-sandbox"] : []),
     "--disable-background-networking", "--disable-component-update", "--disable-sync",
     "--user-data-dir=" + directory,
   ], { stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"] });
@@ -96,6 +97,7 @@ async function withBrowser(directory, width, url, run) {
   }
   browser.on("error", fail);
   browser.stdio[3].on("error", fail);
+  browser.stdio[4].on("error", error => fail(new Error(error.message + "\n" + stderr)));
   browser.on("exit", (code, signal) => fail(new Error("Browser exited (" + (signal ?? code) + ")\n" + stderr)));
   let input = "";
   browser.stdio[4].setEncoding("utf8").on("data", chunk => {
