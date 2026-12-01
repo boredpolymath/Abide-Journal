@@ -36,3 +36,7 @@ Passages, drafts, guides, commitments, and reflections stay in IndexedDB in the 
 The app uses HTML, CSS, and JavaScript, with a service worker for offline access. All runtime assets are bundled. For changes, bug reports, or feature ideas, see the [contributing guide](CONTRIBUTING.md). Community participation follows the [code of conduct](CODE_OF_CONDUCT.md). Report security issues through the [security policy](SECURITY.md).
 
 Abide Journal is available under the [MIT License](LICENSE). The bundled Google Sans Flex fonts use the [SIL Open Font License](assets/OFL.txt). The dawn landscapes are generated artwork.
+
+## PWA deployment safeguards
+
+See [PWA_DEPLOYMENT.md](PWA_DEPLOYMENT.md) for app identity isolation, deployment checks, and repair of an old conflicting shortcut.

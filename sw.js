@@ -1,4 +1,6 @@
-const version = "scripture-companion-v23";
+const version = "abide-journal-v24";
+const CACHE_PREFIX = "abide-journal:" + self.registration.scope + ":";
+const CACHE = CACHE_PREFIX + version;
 const files = [
   "./index.html", "./style.css", "./data.js", "./app.js", "./manifest.webmanifest",
   "./assets/dawn.jpg", "./assets/mobile-dawn.jpg", "./assets/google-sans-flex-400.woff2",
@@ -9,13 +11,13 @@ const files = [
 const known = new Set(files.map(file => new URL(file,self.registration.scope).href));
 
 self.addEventListener("install", event => {
-  event.waitUntil(caches.open(version).then(cache =>
+  event.waitUntil(caches.open(CACHE).then(cache =>
     cache.addAll(files.map(file => new Request(file,{cache:"reload"})))));
 });
 self.addEventListener("activate", event => {
   event.waitUntil((async () => {
     for (const key of await caches.keys()) {
-      if (key !== version && key.startsWith("scripture-companion-")) await caches.delete(key);
+      if (key !== CACHE && key.startsWith(CACHE_PREFIX)) await caches.delete(key);
     }
     await self.clients.claim();
   })());
@@ -29,8 +31,8 @@ self.addEventListener("fetch",event => {
   const page = request.mode === "navigate";
   if (!page && !known.has(request.url)) return;
   event.respondWith((async () => {
-    const cache = await caches.open(version);
-    const cached = await cache.match(page ? "./index.html" : request);
+    const cache = await caches.open(CACHE);
+    const cached = await cache.match(page ? new URL("index.html", self.registration.scope).href : request);
     if (cached) return cached;
     try { return await fetch(request); }
     catch (error) {
