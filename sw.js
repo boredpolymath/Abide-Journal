@@ -1,4 +1,4 @@
-const version = "abide-journal-v24";
+const version = "abide-journal-v25";
 const CACHE_PREFIX = "abide-journal:" + self.registration.scope + ":";
 const CACHE = CACHE_PREFIX + version;
 const files = [

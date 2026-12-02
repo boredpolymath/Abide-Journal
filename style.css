@@ -268,7 +268,7 @@ body.quiet .topbar,body.quiet .footer,body.quiet .mobile-nav{display:none}
   .mobile-nav a[aria-current] .tab-icon{background:var(--dock-active);color:var(--dock-bg)}
   body.editing .mobile-nav,.footer{display:none}
   main{
-    min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;
+    min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:none;
     -webkit-overflow-scrolling:touch;padding-block:24px 32px;scroll-padding-block:16px 100px
   }
   body.editing main,.editor:has(.editor-actions){display:flex;flex-direction:column;flex:1}
@@ -323,3 +323,8 @@ body.quiet .topbar,body.quiet .footer,body.quiet .mobile-nav{display:none}
 @media(prefers-reduced-motion:no-preference){.button,nav a{transition:background-color .12s,color .12s}}
 
 .stack-section{margin-top:24px}
+
+/* Stop vertical boundary effects while keeping normal scrolling available. */
+@media screen and (max-width: 900px), screen and (display-mode: standalone) {
+  html, body, dialog { overscroll-behavior-y: none; }
+}
