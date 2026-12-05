@@ -1,8 +1,8 @@
-const version = "abide-journal-v26";
+const version = "abide-journal-v27";
 const CACHE_PREFIX = "abide-journal:" + self.registration.scope + ":";
 const CACHE = CACHE_PREFIX + version;
 const files = [
-  "./index.html", "./style.css", "./data.js", "./app.js", "./manifest.webmanifest",
+  "./index.html", "./analytics.js", "./analytics.css", "./style.css", "./data.js", "./app.js", "./manifest.webmanifest",
   "./assets/dawn.jpg", "./assets/mobile-dawn.jpg", "./assets/google-sans-flex-400.woff2",
   "./assets/google-sans-flex-500.woff2", "./assets/icon-192.png", "./assets/icon-512.png",
   "./assets/morning-star-light.png", "./assets/morning-star-dark.png",
