@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { access, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { access, mkdtemp, readFile, readdir, rm, truncate, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
@@ -433,10 +433,16 @@ try {
         await ui.press("Enter", 13);
         await ui.heading("Settings");
       }
+      const oversized = join(scratch, "oversized.json");
+      await writeFile(oversized, "");
+      await truncate(oversized, 25 * 1024 * 1024 + 1);
+      await upload(oversized);
+      await ui.waitFor("oversized import rejection", () => document.querySelector("#backup-error").textContent.includes("25 MiB"));
+      assert.equal(await ui.evaluate(() => document.querySelector("#confirm").open), false);
       const malformed = join(scratch, "malformed.json");
       await writeFile(malformed, "{");
       await upload(malformed);
-      await ui.waitFor("malformed import rejection", () => Boolean(document.querySelector("#backup-error").textContent));
+      await ui.waitFor("malformed import rejection", () => document.querySelector("#backup-error").textContent.includes("valid Abide Journal JSON backup"));
       assert.equal(await ui.evaluate(() => document.querySelector("#confirm").open), false);
       await ui.click(history);
       await ui.heading("History");

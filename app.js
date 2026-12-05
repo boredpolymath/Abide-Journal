@@ -1,4 +1,5 @@
 const main = document.querySelector("main");
+const backupLimitMiB = 25;
 const $ = (selector, root = document) => root.querySelector(selector);
 const icons = {
   today: '<rect x="4" y="6" width="16" height="15" rx="2"/><path d="M8 3v5m8-5v5M4 11h16m-9 5h2"/>',
@@ -965,6 +966,9 @@ function settingsPage() {
     const errorBox = $("#backup-error");
     errorBox.textContent = "";
     try {
+      if (file.size > backupLimitMiB * 1024 * 1024) {
+        throw new Error(`Choose a JSON backup of ${backupLimitMiB} MiB or less.`);
+      }
       const incoming = journal.parseBackup(await file.text());
       journal.merge(await journal.access(), incoming);
       const message = "This backup contains " + incoming.passages.length + " passage(s), " + incoming.sessions.length +
