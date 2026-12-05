@@ -27,7 +27,7 @@ jobs:
       - name: Package published files
         run: |
           mkdir -p _site/assets
-          cp index.html app.js data.js style.css manifest.webmanifest sw.js _site/
+          cp index.html analytics.js analytics.css app.js data.js style.css manifest.webmanifest sw.js _site/
           cp -R assets/. _site/assets/
       - run: python3 scripts/check-pwa-identity.py --site _site
       - uses: actions/upload-pages-artifact@v3
